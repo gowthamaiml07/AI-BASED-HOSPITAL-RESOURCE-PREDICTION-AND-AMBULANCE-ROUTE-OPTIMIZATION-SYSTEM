@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedRush AI - Hospital Resource Prediction & Ambulance Route Optimization</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Leaflet.js CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Controls -->
+        <aside class="sidebar card">
+            <div class="logo">
+                <i class="fa-solid fa-truck-medical pulse-icon"></i>
+                <h1>MedRush<span>AI</span></h1>
+            </div>
+            <p class="tagline">Emergency Dispatch & Resource Optimization</p>
+
+            <hr class="divider">
+
+            <!-- SOS Form -->
+            <section class="control-section">
+                <h2><i class="fa-solid fa-circle-exclamation text-danger"></i> Dispatch Emergency SOS</h2>
+                <p class="section-desc">Click on the map or input coordinates below to trigger an emergency dispatch request.</p>
+                
+                <div class="form-group">
+                    <label>Triage Severity Level</label>
+                    <div class="severity-selector">
+                        <label class="sev-btn critical active" data-severity="CRITICAL">
+                            <input type="radio" name="severity" value="CRITICAL" checked>
+                            <span class="sev-dot"></span>
+                            Critical
+                        </label>
+                        <label class="sev-btn urgent" data-severity="URGENT">
+                            <input type="radio" name="severity" value="URGENT">
+                            <span class="sev-dot"></span>
+                            Urgent
+                        </label>
+                        <label class="sev-btn routine" data-severity="ROUTINE">
+                            <input type="radio" name="severity" value="ROUTINE">
+                            <span class="sev-dot"></span>
+                            Routine
+                        </label>
+                    </div>
+                </div>
+
+                <div class="coords-row">
+                    <div class="form-group half">
+                        <label>Latitude</label>
+                        <input type="number" id="lat-input" value="37.765" step="0.001">
+                    </div>
+                    <div class="form-group half">
+                        <label>Longitude</label>
+                        <input type="number" id="lng-input" value="-122.420" step="0.001">
+                    </div>
+                </div>
+
+                <button id="sos-btn" class="btn btn-danger btn-block glow-btn">
+                    <i class="fa-solid fa-triangle-exclamation"></i> TRIGGER SOS REQUEST
+                </button>
+            </section>
+
+            <hr class="divider">
+
+            <!-- Simulation Controls -->
+            <section class="control-section">
+                <h2><i class="fa-solid fa-sliders"></i> Environment Simulation</h2>
+                
+                <div class="form-group">
+                    <label>Weather Condition</label>
+                    <div class="weather-selector">
+                        <button class="weather-btn active" data-weather="0" data-temp="22">
+                            <i class="fa-solid fa-sun"></i> Clear (22°C)
+                        </button>
+                        <button class="weather-btn" data-weather="1" data-temp="15">
+                            <i class="fa-solid fa-cloud-showers-heavy"></i> Rainy (15°C)
+                        </button>
+                        <button class="weather-btn" data-weather="2" data-temp="8">
+                            <i class="fa-solid fa-cloud-bolt"></i> Stormy (8°C)
+                        </button>
+                    </div>
+                </div>
+
+                <button id="traffic-btn" class="btn btn-secondary btn-block">
+                    <i class="fa-solid fa-traffic-light"></i> Randomize Traffic Congestion
+                </button>
+            </section>
+
+            <hr class="divider">
+
+            <!-- Active Dispatch Status Tracker -->
+            <section class="control-section tracker-section">
+                <h2><i class="fa-solid fa-satellite-dish"></i> Live Mission Tracker</h2>
+                <div id="no-active-mission" class="empty-tracker">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <p>No active emergency SOS missions currently tracking.</p>
+                </div>
+                <div id="active-mission-tracker" class="mission-details hidden">
+                    <div class="tracker-header">
+                        <span class="badge" id="tracker-id">INC-1024</span>
+                        <span class="badge status-badge" id="tracker-status">DISPATCHED</span>
+                    </div>
+                    <div class="tracker-body">
+                        <div class="telemetry-item">
+                            <i class="fa-solid fa-truck-medical text-primary"></i>
+                            <div>
+                                <span class="label">Assigned Ambulance</span>
+                                <span class="value" id="tracker-amb">AMB-02</span>
+                            </div>
+                        </div>
+                        <div class="telemetry-item">
+                            <i class="fa-solid fa-hospital text-success"></i>
+                            <div>
+                                <span class="label">Destination Hospital</span>
+                                <span class="value" id="tracker-hosp">Metro Trauma Center</span>
+                            </div>
+                        </div>
+                        <div class="telemetry-item">
+                            <i class="fa-solid fa-hourglass-half text-warning"></i>
+                            <div>
+                                <span class="label">Est. Travel Time</span>
+                                <span class="value" id="tracker-eta">4.2 min</span>
+                            </div>
+                        </div>
+                        <div class="telemetry-item">
+                            <i class="fa-solid fa-user-clock text-danger"></i>
+                            <div>
+                                <span class="label">Hosp. Wait Time (AI Predict)</span>
+                                <span class="value" id="tracker-wait">1.5 min</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="savings-alert">
+                        <i class="fa-solid fa-bolt text-success"></i>
+                        <span>AI Optimization saved <strong><span id="tracker-saving">34%</span></strong> time compared to nearest hospital shortest-path baseline!</span>
+                    </div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Main Dashboard View -->
+        <main class="dashboard-main">
+            <!-- Header Status Panel -->
+            <header class="top-nav card">
+                <div class="nav-metrics">
+                    <div class="metric-tile">
+                        <div class="metric-icon bg-danger-dim text-danger"><i class="fa-solid fa-kit-medical"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-value" id="metric-total-sos">0</span>
+                            <span class="metric-label">SOS Resolved</span>
+                        </div>
+                    </div>
+                    <div class="metric-tile">
+                        <div class="metric-icon bg-warning-dim text-warning"><i class="fa-solid fa-hourglass-start"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-value" id="metric-avg-response">0:00</span>
+                            <span class="metric-label">Avg. Response Time</span>
+                        </div>
+                    </div>
+                    <div class="metric-tile">
+                        <div class="metric-icon bg-success-dim text-success"><i class="fa-solid fa-gauge-simple-high"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-value" id="metric-time-saved">30.0%</span>
+                            <span class="metric-label">Avg Response Reduced</span>
+                        </div>
+                    </div>
+                    <div class="metric-tile">
+                        <div class="metric-icon bg-primary-dim text-primary"><i class="fa-solid fa-brain"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-value" id="metric-accuracy">97.8%</span>
+                            <span class="metric-label">ML Prediction Accuracy</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="env-status">
+                    <div class="env-chip"><i class="fa-solid fa-thermometer"></i> <span id="env-temp">22°C</span></div>
+                    <div class="env-chip"><i class="fa-solid fa-car"></i> Traffic: <span id="env-traffic">Normal</span></div>
+                </div>
+            </header>
+
+            <!-- Map and Analytics Grid -->
+            <div class="dashboard-grid">
+                <!-- Leaflet Interactive Map -->
+                <div class="map-card card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-map-location-dot"></i> Live Map Simulation Grid</h2>
+                        <div class="map-legend">
+                            <span class="legend-item"><span class="legend-color clear"></span> Clear</span>
+                            <span class="legend-item"><span class="legend-color mod"></span> Mod Traffic</span>
+                            <span class="legend-item"><span class="legend-color heavy"></span> Heavy Traffic</span>
+                        </div>
+                    </div>
+                    <div id="map-container"></div>
+                </div>
+
+                <!-- Hospital Resources Panel -->
+                <div class="hospital-card card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-hospital-user"></i> Hospital Resource Capacity</h2>
+                        <span class="realtime-dot">LIVE</span>
+                    </div>
+                    <div class="hospital-list" id="hospital-status-container">
+                        <!-- Dynamic content -->
+                    </div>
+                </div>
+
+                <!-- ML Model & Routing Analytics -->
+                <div class="analytics-card card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-chart-line"></i> 24-Hour AI Demand Prediction vs Actual</h2>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="prediction-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Routing Optimization Evaluation -->
+                <div class="routing-stats-card card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-route"></i> Hospital Routing Matrix Evaluation</h2>
+                    </div>
+                    <div class="routing-table-container">
+                        <table class="routing-table">
+                            <thead>
+                                <tr>
+                                    <th>Hospital Option</th>
+                                    <th>Distance</th>
+                                    <th>Travel Time</th>
+                                    <th>Wait Time (AI Predict)</th>
+                                    <th>Intake Cost (Combined)</th>
+                                    <th>Decision Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="routing-matrix-body">
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted">Trigger an SOS to evaluate hospital alternatives.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom JS -->
+    <script src="app.js"></script>
+</body>
+</html>
